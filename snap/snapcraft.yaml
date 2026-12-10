@@ -41,7 +41,7 @@ parts:
     source-type: git
     source-commit: f3ffc2362e5b25457d2ab2f45d17604ef2dd1520
     plugin: rust
-    rust-cargo-parameters: [--locked]
+    # The Rust plugin invokes cargo install with --locked itself.
     build-environment:
       - SLOMORE_BUILD_VERSION: '0.1.0-63-gf3ffc2362e5b'
     override-build: |
