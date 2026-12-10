@@ -22,6 +22,18 @@ Slomore is written in Rust. Binary builds are available with tagged [releases](h
 snap install slomore
 ```
 
+## Snap source identity
+
+The snap pins an immutable application commit. Its version keeps the distance
+and abbreviated Git commit after the nearest release tag; development code is not
+labelled as the tagged release. Review the source commit, recipe version and
+`SLOMORE_BUILD_VERSION` together when updating. The packaged `--version` uses that
+build identity; other builds fall back to Cargo's package version.
+
+CI runs a locked build, official snap review, strict installation and tests with
+owned stdin covering output, pacing, initial lines, option/environment precedence,
+invalid arguments and empty input. Stable promotion remains manual.
+
 ## Build from source
 
 Compile using `cargo`.
@@ -101,6 +113,15 @@ seq 1 20 | slomore --lines-per-second 2
 ![Initial lines output immediately before slow scrolling](./gifs/initial-lines.gif)
 
 ## Repo Automation
+
+The installed and native regression scripts both require Python 3 and PyYAML
+(`sudo apt-get install python3-yaml`). Run the optimized guards with
+`python3 -O -m unittest discover -s scripts -p 'test_installed_guards.py'` and the
+installed checks with `python3 -O scripts/installed-test.py`. For a native rehearsal,
+build with the recipe's `SLOMORE_BUILD_VERSION` and pass `--binary PATH` instead.
+The tests check that the version hash, pinned source and build version agree, and
+that pacing resumes on a seventh line after a six-line initial burst, for both
+the CLI option and environment variable.
 
 This repository uses Repo Assist to triage issues and suggest small, focused maintenance changes. Automated suggestions should still be reviewed like any other contribution before merging.
 

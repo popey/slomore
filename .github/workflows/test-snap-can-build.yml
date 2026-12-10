@@ -1,56 +1,51 @@
-name: 🧪 Test snap can be built
-
+name: Build and test installed snap
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Cache Cargo registry and git index
-        uses: actions/cache@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: cargo-registry-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
-          restore-keys: |
-            cargo-registry-${{ runner.os }}-
-
-      - name: Cache Cargo build output
-        uses: actions/cache@v6
-        with:
-          path: target
-          key: cargo-target-${{ runner.os }}-snap-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
-          restore-keys: |
-            cargo-target-${{ runner.os }}-snap-
-
-      - name: Build snap
-        uses: snapcore/action-build@v1
-        id: snapcraft
-
-      - name: Show log on build failure
-        if: ${{ failure() }}
+          persist-credentials: false
+      - name: Rust unit tests
+        run: cargo test --locked
+      - name: Check recipe identity and optimized test guards
         run: |
-          cat /home/runner/.local/state/snapcraft/log/snapcraft*.log
-          exit 1
-
+          sudo apt-get update
+          sudo apt-get install -y python3-yaml
+          python3 -O -m unittest discover -s scripts -p 'test_installed_guards.py'
+      - name: Build with LXD
+        uses: canonical/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1
+        id: build
+        with:
+          snapcraft-args: --use-lxd
       - name: Review snap
-        uses: diddlesnaps/snapcraft-review-action@v1
+        uses: diddlesnaps/snapcraft-review-action@40554b42331cf84dab19ef98c382620427f13482 # v1.3.1
         with:
-          snap: ${{ steps.snapcraft.outputs.snap }}
+          snap: ${{ steps.build.outputs.snap }}
           isClassic: 'false'
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v7
+      - name: Install strict snap
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+        run: |
+          sudo snap install --dangerous "$SNAP_FILE"
+      - name: Verify installed identity, stdin and pacing
+        run: python3 -O scripts/installed-test.py
+      - name: Retain snap and test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: snap
-          path: ${{ steps.snapcraft.outputs.snap }}
+          name: snap-amd64
+          path: |
+            ${{ steps.build.outputs.snap }}
+            test-results/
+            /home/runner/.local/state/snapcraft/log/
+          retention-days: 14
