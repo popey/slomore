@@ -1,4 +1,6 @@
 name: slomore
+# Review together with the source-commit and SLOMORE_BUILD_VERSION below.
+# CI checks the hash suffix and both version fields before building the snap.
 version: '0.1.0-63-gf3ffc2362e5b'
 summary: A custom pager that outputs lines with a delay, allowing control over pacing.
 description: |
@@ -43,6 +45,7 @@ parts:
     plugin: rust
     # The Rust plugin invokes cargo install with --locked itself.
     build-environment:
+      # Must match the top-level version and its pinned source hash suffix.
       - SLOMORE_BUILD_VERSION: '0.1.0-63-gf3ffc2362e5b'
     override-build: |
       craftctl default
