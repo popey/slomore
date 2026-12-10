@@ -17,11 +17,13 @@ class GuardTests(unittest.TestCase):
     def test_recipe_identity_is_linked(self):
         version, source = harness.recipe_identity(self.recipe)
         self.assertTrue(source.startswith(version.rsplit('-g', 1)[1]))
-        for field in ('source', 'build-version', 'duplicate-build-version'):
+        for field in ('version', 'source', 'build-version', 'duplicate-build-version'):
             with self.subTest(field=field):
                 recipe = copy.deepcopy(self.recipe)
                 part = recipe['parts']['slomore']
-                if field == 'source':
+                if field == 'version':
+                    recipe['version'] = '0.1.0'
+                elif field == 'source':
                     part['source-commit'] = '0' * 40
                 elif field == 'build-version':
                     part['build-environment'][0]['SLOMORE_BUILD_VERSION'] = '0.0.0'
