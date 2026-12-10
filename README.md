@@ -22,6 +22,18 @@ Slomore is written in Rust. Binary builds are available with tagged [releases](h
 snap install slomore
 ```
 
+## Snap source identity
+
+The snap pins an immutable application commit. Its version keeps the distance
+and abbreviated Git commit after the nearest release tag; development code is not
+labelled as the tagged release. Review the source commit, recipe version and
+`SLOMORE_BUILD_VERSION` together when updating. The packaged `--version` uses that
+build identity; other builds fall back to Cargo's package version.
+
+CI runs a locked build, official snap review, strict installation and tests with
+owned stdin covering output, pacing, initial lines, option/environment precedence,
+invalid arguments and empty input. Stable promotion remains manual.
+
 ## Build from source
 
 Compile using `cargo`.
