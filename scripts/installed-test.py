@@ -106,25 +106,26 @@ def main():
         require(run('invalid-env', data=lines, env={'SLOMORE_SECONDS_PER_LINE': 'invalid'}, success=False)[0] == '',
                 'invalid environment produced stdout')
         # Six lines at 1000/s with groups of three incur exactly one extra pause.
-        # A two-second pause leaves 1.8 seconds for startup/scheduling overhead
+        # A 2.5-second pause leaves 2.3 seconds for startup/scheduling overhead
         # while still rejecting a second pause. Exact sleep placement is also
-        # covered by the Rust tests without using a wall clock.
-        burst_flags = ['--lines-per-second', '1000', '--burst-size', '3', '--burst-pause', '2']
+        # covered by the Rust tests without using a wall clock. Fractional values
+        # exercise both CLI and environment parsing; truncation to 2s fails.
+        burst_flags = ['--lines-per-second', '1000', '--burst-size', '3', '--burst-pause', '2.5']
         output, elapsed = run('burst-cli', burst_flags, lines)
-        require(output == lines and 1.9 <= elapsed < 3.8,
+        require(output == lines and 2.4 <= elapsed < 4.8,
                 f'expected one pause between two bursts: {elapsed}')
         output, elapsed = run('burst-environment', ['--lines-per-second', '1000'], lines,
-                              {'SLOMORE_BURST_SIZE': '3', 'SLOMORE_BURST_PAUSE': '2'})
-        require(output == lines and 1.9 <= elapsed < 3.8, f'environment burst pacing failed: {elapsed}')
+                              {'SLOMORE_BURST_SIZE': '3', 'SLOMORE_BURST_PAUSE': '2.5'})
+        require(output == lines and 2.4 <= elapsed < 4.8, f'environment burst pacing failed: {elapsed}')
         output, elapsed = run('burst-cli-precedence', burst_flags, lines,
                               {'SLOMORE_BURST_SIZE': 'invalid', 'SLOMORE_BURST_PAUSE': 'invalid'})
-        require(output == lines and 1.9 <= elapsed < 3.8, f'CLI burst precedence failed: {elapsed}')
+        require(output == lines and 2.4 <= elapsed < 4.8, f'CLI burst precedence failed: {elapsed}')
         for name, flags, env in (
-            ('burst-mixed-size', ['--burst-size', '3'], {'SLOMORE_BURST_PAUSE': '2'}),
-            ('burst-mixed-pause', ['--burst-pause', '2'], {'SLOMORE_BURST_SIZE': '3'}),
+            ('burst-mixed-size', ['--burst-size', '3'], {'SLOMORE_BURST_PAUSE': '2.5'}),
+            ('burst-mixed-pause', ['--burst-pause', '2.5'], {'SLOMORE_BURST_SIZE': '3'}),
         ):
             output, elapsed = run(name, ['--lines-per-second', '1000'] + flags, lines, env)
-            require(output == lines and 1.9 <= elapsed < 3.8, f'{name} failed: {elapsed}')
+            require(output == lines and 2.4 <= elapsed < 4.8, f'{name} failed: {elapsed}')
         for name, data, flags in (
             ('burst-empty', '', []),
             ('burst-partial', 'first\nsecond without newline', []),
@@ -132,7 +133,7 @@ def main():
         ):
             output, elapsed = run(name, burst_flags + flags, data)
             expected_output = data + ('\n' if data and not data.endswith('\n') else '')
-            require(output == expected_output and elapsed < 1.5, f'{name} added a burst pause: {elapsed}')
+            require(output == expected_output and elapsed < 2.0, f'{name} added a burst pause: {elapsed}')
         invalid_bursts = (
             ['--burst-size', '3'], ['--burst-pause', '0.1'],
             ['--burst-size', '0', '--burst-pause', '0.1'],
