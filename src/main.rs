@@ -57,7 +57,7 @@ fn exit_with_error(message: &str) -> ! {
 fn main() {
     // Set up command-line arguments using Clap
     let matches = Command::new("slomore")
-        .version("1.0")
+        .version(option_env!("SLOMORE_BUILD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")))
         .author("Your Name <your.email@example.com>")
         .about("A custom pager that outputs lines with a delay, allowing control over pacing.")
         .arg(
