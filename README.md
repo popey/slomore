@@ -61,6 +61,8 @@ Options:
   -s, --seconds-per-line <SECONDS>  Set delay in seconds between lines. Must be greater than 0.
   -l, --lines-per-second <LINES>    Set the number of lines to display per second. Must be greater than 0.
   -i, --initial-lines <LINES>       Set the number of initial lines to display without delay.
+      --burst-size <LINES>          Set lines per burst. Must be greater than 0; requires burst-pause.
+      --burst-pause <SECONDS>       Set extra pause between bursts in seconds. Must be greater than 0; requires burst-size.
   -h, --help                        Print help
   -V, --version                     Print version
 ```
@@ -111,6 +113,35 @@ seq 1 20 | slomore --lines-per-second 2
 ```
 
 ![Initial lines output immediately before slow scrolling](./gifs/initial-lines.gif)
+
+### Scroll in bursts
+
+Use `--burst-size` and `--burst-pause` to leave time to read between groups of
+lines. For example, print groups of three lines at 250 ms per line, with an
+additional one-second pause between groups:
+
+```bash
+seq 1 20 | slomore --seconds-per-line 0.25 --burst-size 3 --burst-pause 1
+```
+
+Both burst settings are required and must be greater than zero. The pause is in
+seconds and accepts fractions. You can also set them with environment variables:
+
+```bash
+export SLOMORE_BURST_SIZE=3
+export SLOMORE_BURST_PAUSE=1
+seq 1 20 | slomore --lines-per-second 4
+```
+
+Each command-line burst option overrides its matching environment variable;
+you can combine one option with the other environment variable. Without burst
+settings, scrolling keeps its usual pace.
+
+The first group starts immediately. Every paced line retains its normal delay,
+including the final line; the burst pause is added only when another group
+follows. Empty input and the final group incur no extra burst pause. With
+`--initial-lines`, those initial lines appear immediately and do not count
+towards the burst size; grouping starts with the first paced line.
 
 ## Repo Automation
 

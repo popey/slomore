@@ -1,7 +1,7 @@
 name: slomore
 # Review together with the source-commit and SLOMORE_BUILD_VERSION below.
 # CI checks the hash suffix and both version fields before building the snap.
-version: '0.1.0-63-gf3ffc2362e5b'
+version: '0.1.0-75-gbc24d4d53bd6'
 summary: A custom pager that outputs lines with a delay, allowing control over pacing.
 description: |
   A custom pager that outputs lines with a delay, allowing control over pacing.
@@ -41,12 +41,12 @@ parts:
   slomore:
     source: https://github.com/popey/slomore
     source-type: git
-    source-commit: f3ffc2362e5b25457d2ab2f45d17604ef2dd1520
+    source-commit: bc24d4d53bd69620cf11f090a7572b44fb2c1714
     plugin: rust
     # The Rust plugin invokes cargo install with --locked itself.
     build-environment:
       # Must match the top-level version and its pinned source hash suffix.
-      - SLOMORE_BUILD_VERSION: '0.1.0-63-gf3ffc2362e5b'
+      - SLOMORE_BUILD_VERSION: '0.1.0-75-gbc24d4d53bd6'
     override-build: |
       craftctl default
       install -d "$CRAFT_PART_INSTALL/usr/share/slomore"

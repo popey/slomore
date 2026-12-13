@@ -75,7 +75,8 @@ def main():
         version, _ = run('version', ['--version'])
         require(version.strip() == 'slomore ' + expected, f'CLI version mismatch: {version!r}')
         help_text, _ = run('help', ['--help'])
-        require(all(flag in help_text for flag in ('--seconds-per-line', '--lines-per-second', '--initial-lines')),
+        require(all(flag in help_text for flag in ('--seconds-per-line', '--lines-per-second', '--initial-lines',
+                                                  '--burst-size', '--burst-pause')),
                 'expected CLI options missing from help')
         data = 'first\n\nUnicode: café λ\nlast without newline'
         output, _ = run('stdin', ['--lines-per-second', '1000'], data)
@@ -104,6 +105,56 @@ def main():
             require(run(f'invalid-cli-{index}', flags, lines, success=False)[0] == '', 'invalid CLI input produced stdout')
         require(run('invalid-env', data=lines, env={'SLOMORE_SECONDS_PER_LINE': 'invalid'}, success=False)[0] == '',
                 'invalid environment produced stdout')
+        # Six lines at 1000/s with groups of three incur exactly one extra pause.
+        # A 2.5-second pause leaves 2.3 seconds for startup/scheduling overhead
+        # while still rejecting a second pause. Exact sleep placement is also
+        # covered by the Rust tests without using a wall clock. Fractional values
+        # exercise both CLI and environment parsing; truncation to 2s fails.
+        burst_flags = ['--lines-per-second', '1000', '--burst-size', '3', '--burst-pause', '2.5']
+        output, elapsed = run('burst-cli', burst_flags, lines)
+        require(output == lines and 2.4 <= elapsed < 4.8,
+                f'expected one pause between two bursts: {elapsed}')
+        output, elapsed = run('burst-environment', ['--lines-per-second', '1000'], lines,
+                              {'SLOMORE_BURST_SIZE': '3', 'SLOMORE_BURST_PAUSE': '2.5'})
+        require(output == lines and 2.4 <= elapsed < 4.8, f'environment burst pacing failed: {elapsed}')
+        output, elapsed = run('burst-cli-precedence', burst_flags, lines,
+                              {'SLOMORE_BURST_SIZE': 'invalid', 'SLOMORE_BURST_PAUSE': 'invalid'})
+        require(output == lines and 2.4 <= elapsed < 4.8, f'CLI burst precedence failed: {elapsed}')
+        for name, flags, env in (
+            ('burst-mixed-size', ['--burst-size', '3'], {'SLOMORE_BURST_PAUSE': '2.5'}),
+            ('burst-mixed-pause', ['--burst-pause', '2.5'], {'SLOMORE_BURST_SIZE': '3'}),
+        ):
+            output, elapsed = run(name, ['--lines-per-second', '1000'] + flags, lines, env)
+            require(output == lines and 2.4 <= elapsed < 4.8, f'{name} failed: {elapsed}')
+        for name, data, flags in (
+            ('burst-empty', '', []),
+            ('burst-partial', 'first\nsecond without newline', []),
+            ('burst-initial-lines', lines, ['--initial-lines', '4']),
+        ):
+            output, elapsed = run(name, burst_flags + flags, data)
+            expected_output = data + ('\n' if data and not data.endswith('\n') else '')
+            require(output == expected_output and elapsed < 2.0, f'{name} added a burst pause: {elapsed}')
+        invalid_bursts = (
+            ['--burst-size', '3'], ['--burst-pause', '0.1'],
+            ['--burst-size', '0', '--burst-pause', '0.1'],
+            ['--burst-size', '-1', '--burst-pause', '0.1'],
+            ['--burst-size', '1.5', '--burst-pause', '0.1'],
+        )
+        for index, flags in enumerate(invalid_bursts):
+            require(run(f'invalid-burst-cli-{index}', flags, lines, success=False)[0] == '',
+                    'invalid burst options produced stdout')
+        for index, pause in enumerate(('0', '-1', 'NaN', 'inf', '1e100', 'invalid')):
+            require(run(f'invalid-burst-pause-{index}', ['--burst-size', '3', f'--burst-pause={pause}'],
+                        lines, success=False)[0] == '', 'invalid burst pause produced stdout')
+        for index, env in enumerate((
+            {'SLOMORE_BURST_SIZE': '3'}, {'SLOMORE_BURST_PAUSE': '0.1'},
+            {'SLOMORE_BURST_SIZE': '0', 'SLOMORE_BURST_PAUSE': '0.1'},
+            {'SLOMORE_BURST_SIZE': 'invalid', 'SLOMORE_BURST_PAUSE': '0.1'},
+            {'SLOMORE_BURST_SIZE': '3', 'SLOMORE_BURST_PAUSE': 'NaN'},
+            {'SLOMORE_BURST_SIZE': '3', 'SLOMORE_BURST_PAUSE': 'invalid'},
+        )):
+            require(run(f'invalid-burst-env-{index}', data=lines, env=env, success=False)[0] == '',
+                    'invalid burst environment produced stdout')
         report['passed'] = True
     finally:
         (results / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
